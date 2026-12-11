@@ -5,6 +5,7 @@ import { prisma } from '../../../prisma/prisma';
 import { auth } from '@/auth';
 import { revalidatePath } from 'next/cache';
 import { appConfig } from '@/config/app.config';
+import { validateBuildFromCatalog } from '@/lib/build-validation.server';
 
 export type SaveBuildFromState = {
   status: 'idle' | 'success' | 'error',
@@ -57,15 +58,12 @@ export async function saveBuild(
   }
 
   try {
-    const components = await prisma.component.findMany({
-      where: { id: { in: componentIds } }
-    });
+    const { totalPrice, issues } = await validateBuildFromCatalog({ componentIds });
 
-    if (components.length !== componentIds.length) {
+    if (issues.some(({ ruleId }) => ruleId === 'component-existence' || ruleId === 'unique-component-ids')) {
       return { success: false, error: appConfig.ERRORS.SAVE_BUILD.COMPONENTS_NOT_FOUND };
     }
 
-    const totalPrice = components.reduce((s, c) => s + c.price, 0);
     const build = await prisma.$transaction(
       async (tx) => {
         const newBuild = await tx.build.create({

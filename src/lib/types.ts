@@ -25,7 +25,7 @@ export const categoryIdToDbType: Record<string, ComponentType> = {
   cooling: 'cooler'
 };
 
-export const dbTypeToCategoryId: Record<ComponentType, string> = {
+export const dbTypeToCategoryId = {
   cpu: 'cpu',
   gpu: 'gpu',
   ram: 'ram',
@@ -34,4 +34,6 @@ export const dbTypeToCategoryId: Record<ComponentType, string> = {
   psu: 'psu',
   case: 'case',
   cooler: 'cooling'
-};
+} as const satisfies Record<ComponentType, string>;
+
+export type ComponentCategoryId = (typeof dbTypeToCategoryId)[ComponentType];

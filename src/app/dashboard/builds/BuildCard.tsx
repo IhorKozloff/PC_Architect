@@ -57,7 +57,8 @@ export function BuildCard({ build, expanded, pending, toggle, act }: Props) {
   const panel = 'parts-' + build.id;
   return (
     <article className={cn('rounded-2xl border bg-card motion-safe:transition-colors',
-      expanded ? 'border-primary/70' : 'border-border hover:border-accent/40')}>
+      expanded && !build.owned ? 'border-primary/70' : 'border-border',
+      !expanded && 'hover:border-accent/40')}>
       <h2>
         <button type="button" aria-expanded={expanded} aria-controls={panel} onClick={toggle}
           className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-2xl p-4 text-left hover:bg-accent/5 focus-visible:outline-2 focus-visible:outline-ring sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:gap-x-5 sm:px-6">

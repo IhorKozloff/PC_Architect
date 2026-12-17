@@ -9,7 +9,12 @@ import userEvent from '@testing-library/user-event';
 import { CurrentBuild } from '@/app/dashboard/components/CurrentBuild';
 
 jest.mock('@/app/dashboard/components/Table', () => ({
-  TableParts: () => <div data-testid="table-parts-mock" />
+  TableParts: ({ onSelectedComponent }: { onSelectedComponent: (key: string, part: { id: string } | null) => void }) => (
+    <>
+      <button onClick={() => onSelectedComponent('cpu', { id: 'cpu1' })}>Add CPU</button>
+      <button onClick={() => onSelectedComponent('cpu', null)}>Remove CPU</button>
+    </>
+  )
 }));
 
 jest.mock('@/app/dashboard/actions', () => ({
@@ -24,10 +29,21 @@ jest.mock('next/navigation', () => ({
 }));
 
 describe('CurrentBuild', () => {
-  test('opens save build dialog after clicking Build button', async () => {
+  test('disables saving when the selection is empty', async () => {
+    const user = userEvent.setup();
+    render(<CurrentBuild />);
+    const save = screen.getByRole('button', { name: 'Save build' });
+    expect(save).toBeDisabled();
+    await user.click(screen.getByText('Add CPU'));
+    expect(save).toBeEnabled();
+    await user.click(screen.getByText('Remove CPU'));
+    expect(save).toBeDisabled();
+  });
+
+  test('opens save build dialog after clicking Save build', async () => {
     render(<CurrentBuild />);
     const buildBtn = screen.getByRole('button', {
-      name: 'Build'
+      name: 'Save build'
     });
 
     const closedDialog = screen.queryByRole('dialog', {
@@ -37,6 +53,7 @@ describe('CurrentBuild', () => {
     expect(closedDialog).not.toBeInTheDocument();
 
     const user = userEvent.setup();
+    await user.click(screen.getByText('Add CPU'));
     await user.click(buildBtn);
 
     const openedDialog = screen.getByRole('dialog');
@@ -46,10 +63,11 @@ describe('CurrentBuild', () => {
   test('close save build dialog after clicking dialog Close button', async () => {
     render(<CurrentBuild />);
     const buildBtn = screen.getByRole('button', {
-      name: 'Build'
+      name: 'Save build'
     });
 
     const user = userEvent.setup();
+    await user.click(screen.getByText('Add CPU'));
     await user.click(buildBtn);
 
     const openedDialog = screen.getByRole('dialog', {

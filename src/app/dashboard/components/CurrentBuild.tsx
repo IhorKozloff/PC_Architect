@@ -31,7 +31,13 @@ export function CurrentBuild({ build }: Props) {
           <p className="mb-3 font-mono text-xs tracking-[0.18em] text-accent">YOUR VISION. YOUR COMPONENTS.</p>
           <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">{build ? 'Edit build' : 'Create your build'}</h1>
         </div>
-        <Button className="h-11 px-6 motion-reduce:transition-none" onClick={() => setSaveDialogOpen(true)}>{build ? 'Save changes' : 'Build'}</Button>
+        <Button
+          className="h-11 px-6 motion-reduce:transition-none"
+          disabled={!Object.values(selectedByCategory).some(Boolean)}
+          onClick={() => setSaveDialogOpen(true)}
+        >
+          {build ? 'Save changes' : 'Save build'}
+        </Button>
       </div>
       <div className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-black/10">
         <TableParts

@@ -44,7 +44,13 @@ export interface GeminiGenerateContentResponse {
   usageMetadata?: GeminiUsageMetadata;
   modelVersion?: string;
   responseId?: string;
-} 
+}
+
+export interface GeminiGenerationConfig extends AIGenerationConfig {
+  responseMimeType?: "text/plain" | "application/json";
+
+  responseJsonSchema?: Record<string, unknown>;
+}
 
 export interface GeminiGenerateContentRequest {
   contents: GeminiRequestContent[];
@@ -53,7 +59,7 @@ export interface GeminiGenerateContentRequest {
     parts: GeminiRequestPart[];
   };
 
-  generationConfig?: AIGenerationConfig;
+  generationConfig?: GeminiGenerationConfig;
 }
 
 export interface GeminiErrorDetail {

@@ -1,3 +1,7 @@
+import "server-only";
+
+import { z } from "zod";
+
 
 
 
@@ -8,18 +12,25 @@ import {
 } from "./errors";
 
 
+import {
+  parseGeminiStructuredOutput,
+} from "./structured";
+
 import type {
+  GeminiGenerationConfig,
   GeminiGenerateContentRequest,
   GeminiGenerateContentResponse,
   GeminiErrorResponse,
 } from "./types";
+import { AIRequest, AIResponse, AIStructuredResponse } from "@/lib/ai/types";
 import { AIProviderError } from "@/lib/ai/errors";
-import { AIRequest, AIResponse } from "@/lib/ai/types";
 import { withRetry } from "@/lib/ai/utils/retry";
 import { extractGeminiText, validateGeminiResponse } from "./validaitions";
 
-export async function generateGeminiContent(
-  request: AIRequest
+
+async function executeGeminiRequest(
+  request: AIRequest,
+  generationConfig?: GeminiGenerationConfig
 ): Promise<AIResponse> {
   const apiKey = process.env.GEMINI_API_KEY;
   const model = process.env.GEMINI_MODEL;
@@ -50,7 +61,10 @@ export async function generateGeminiContent(
       },
     ],
 
-    generationConfig: request.generationConfig,
+    generationConfig: {
+      ...request.generationConfig,
+      ...generationConfig,
+    },
   };
 
   if (request.systemInstruction) {
@@ -107,8 +121,7 @@ export async function generateGeminiContent(
       return {
         provider: "gemini",
 
-        model:
-          generationData.modelVersion ?? model,
+        model: generationData.modelVersion ?? model,
 
         text,
 
@@ -116,20 +129,16 @@ export async function generateGeminiContent(
 
         usage: {
           inputTokens:
-            generationData.usageMetadata
-              ?.promptTokenCount,
+            generationData.usageMetadata?.promptTokenCount,
 
           outputTokens:
-            generationData.usageMetadata
-              ?.candidatesTokenCount,
+            generationData.usageMetadata?.candidatesTokenCount,
 
           thinkingTokens:
-            generationData.usageMetadata
-              ?.thoughtsTokenCount,
+            generationData.usageMetadata?.thoughtsTokenCount,
 
           totalTokens:
-            generationData.usageMetadata
-              ?.totalTokenCount,
+            generationData.usageMetadata?.totalTokenCount,
         },
 
         durationMs: Math.round(
@@ -137,6 +146,7 @@ export async function generateGeminiContent(
         ),
       };
     },
+
     {
       maxRetries: 2,
 
@@ -163,4 +173,46 @@ export async function generateGeminiContent(
       },
     }
   );
+}
+
+
+export async function generateGeminiContent(
+  request: AIRequest
+): Promise<AIResponse> {
+  return executeGeminiRequest(request);
+}
+
+
+export async function generateGeminiStructuredContent<
+  T extends z.ZodType
+>(
+  request: AIRequest,
+  schema: T
+): Promise<AIStructuredResponse<z.infer<T>>> {
+  const startTime = performance.now();
+
+  const responseJsonSchema = z.toJSONSchema(schema);
+
+  const response = await executeGeminiRequest(
+    request,
+    {
+      responseMimeType: "application/json",
+      responseJsonSchema,
+    }
+  );
+
+  const data = parseGeminiStructuredOutput(
+    response.text,
+    schema
+  );
+
+  return {
+    ...response,
+
+    data,
+
+    durationMs: Math.round(
+      performance.now() - startTime
+    ),
+  };
 }

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Component, ComponentCategory } from '@/lib/types';
-import { cn } from '@/lib/utils';
+import { cn, formatUsd } from '@/lib/utils';
 import { Box, Cpu, Fan, HardDrive, MemoryStick, Monitor, Plus, Server, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { AddComponentDialogContent } from './AddComponentDialogContent';
@@ -67,7 +67,7 @@ export function TableParts({
                 </TableCell>
                 <TableCell className="col-span-2 min-w-0 whitespace-normal p-0 font-medium text-accent md:p-2">{category.name}</TableCell>
                 <TableCell className="col-span-2 min-w-0 whitespace-normal break-words p-0 text-foreground md:p-2">{selected?.name ?? '-'}</TableCell>
-                <TableCell className="min-w-0 whitespace-normal break-words p-0 font-mono text-accent md:p-2"><span className="mr-2 text-xs text-muted-foreground md:hidden">Price:</span>{selected?.price ?? '-'}</TableCell>
+                <TableCell className="min-w-0 whitespace-normal break-words p-0 font-mono text-accent md:p-2"><span className="mr-2 text-xs text-muted-foreground md:hidden">Price:</span>{selected ? formatUsd(selected.price) : '-'}</TableCell>
                 <TableCell className="p-0 text-right md:px-4 md:py-2">
                   <Dialog
                     open={openCategoryId === category.id}
@@ -103,7 +103,7 @@ export function TableParts({
           <TableCell colSpan={5} className="block whitespace-normal p-5 md:table-cell md:p-6">
             <p className="text-sm font-medium text-muted-foreground">Build price:</p>
             <p className="mt-2 break-words font-mono text-3xl font-semibold tracking-tight text-primary">
-              {new Intl.NumberFormat('ru-Ru').format(totalPrice)}
+              {formatUsd(totalPrice)}
             </p>
           </TableCell>
         </TableRow>

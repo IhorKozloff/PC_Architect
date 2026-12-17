@@ -1,13 +1,5 @@
 import { dbTypeToCategoryId, type Component, type ComponentCategoryId, type ComponentType } from './types';
-
-const unsupportedChecks = [
-  { ruleId: 'ram-compatibility', message: 'Memory type and motherboard memory support are unavailable.' },
-  { ruleId: 'bios-compatibility', message: 'Motherboard firmware and CPU support data are unavailable.' },
-  { ruleId: 'gpu-compatibility', message: 'Graphics card dimensions and interface specifications are unavailable.' },
-  { ruleId: 'psu-compatibility', message: 'Power requirements and connector specifications are unavailable.' },
-  { ruleId: 'case-compatibility', message: 'Case clearances and supported form factors are unavailable.' },
-  { ruleId: 'cooler-compatibility', message: 'Cooler mounting and clearance specifications are unavailable.' }
-] as const;
+import { checkHardware, type HardwareRule } from './hardware-checks';
 
 export type BuildValidationRule =
   | 'component-existence'
@@ -17,7 +9,7 @@ export type BuildValidationRule =
   | 'completeness'
   | 'cpu-motherboard-socket'
   | 'budget'
-  | (typeof unsupportedChecks)[number]['ruleId'];
+  | HardwareRule;
 
 export type BuildCheckStatus = 'passed' | 'warning' | 'failed' | 'unknown';
 
@@ -34,7 +26,10 @@ export type BuildValidationRequest = {
 };
 
 // Catalog types are checked at runtime so other data sources can use the same rules.
-export type BuildCatalogComponent = Pick<Component, 'id' | 'price' | 'socket'> & { type: string };
+export type BuildCatalogComponent = Pick<Component, 'id' | 'price' | 'socket'> & {
+  type: string;
+  specifications?: unknown;
+};
 
 export type BuildValidationInput = BuildValidationRequest & {
   components: readonly BuildCatalogComponent[];
@@ -59,8 +54,8 @@ function checkSockets(cpus: readonly BuildCatalogComponent[], motherboards: read
     return { ruleId, status: 'unknown', message: 'Select one CPU and one motherboard to compare sockets.', componentIds };
   }
 
-  const cpuSocket = cpus[0].socket?.trim().toUpperCase();
-  const motherboardSocket = motherboards[0].socket?.trim().toUpperCase();
+  const cpuSocket = typeof cpus[0].socket === 'string' ? cpus[0].socket.trim().toUpperCase() : null;
+  const motherboardSocket = typeof motherboards[0].socket === 'string' ? motherboards[0].socket.trim().toUpperCase() : null;
 
   if (!cpuSocket || !motherboardSocket) {
     return { ruleId, status: 'unknown', message: 'Socket data is missing for the CPU or motherboard.', componentIds };
@@ -150,7 +145,7 @@ export function validateBuild({ componentIds, budget, components }: BuildValidat
       : { ruleId: 'completeness', status: 'passed', message: 'All build categories are filled.' },
     checkSockets(byType.get('cpu') ?? [], byType.get('motherboard') ?? []),
     checkBudget(budget, totalPrice, missingIds.length > 0),
-    ...unsupportedChecks.map((check): BuildCheck => ({ ...check, status: 'unknown' }))
+    ...checkHardware(byType)
   ];
 
   return {

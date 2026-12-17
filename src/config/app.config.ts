@@ -35,9 +35,9 @@ export const appConfig = {
         DESCRIPTION: 'Your vision. Your components. Your PC. Choose your parts, see the total, and save a build that\'s entirely yours.',
         SIGN_IN_TEXT: 'Sign in to create and save your build.',
         PREVIEW: {
-          PROCESSOR: { label: 'PROCESSOR', name: 'AMD Ryzen 7 7800X3D', price: '$39,990.00' },
-          MEMORY: { label: 'MEMORY', name: 'G.Skill Trident Z5', details: '32GB DDR5', price: '$18,990.00' },
-          GRAPHICS: { label: 'GRAPHICS', name: 'NVIDIA RTX 4080', price: '$119,990.00' },
+          PROCESSOR: { label: 'PROCESSOR', name: 'AMD Ryzen 7 7800X3D', price: '$360' },
+          MEMORY: { label: 'MEMORY', name: 'G.Skill Trident Z5', details: '32GB DDR5', price: '$490' },
+          GRAPHICS: { label: 'GRAPHICS', name: 'NVIDIA RTX 4080', price: '$1,000' },
           CAPTION: 'Example configuration · Demo prices from the sample catalog',
         },
         FEATURES_LIST: [

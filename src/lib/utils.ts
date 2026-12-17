@@ -2,6 +2,12 @@ import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { Component } from './types';
 
+const usd = new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: 'USD', maximumFractionDigits: 0
+});
+
+export const formatUsd = (price: number) => usd.format(price);
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }

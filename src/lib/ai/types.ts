@@ -86,3 +86,7 @@ export interface AIResponse {
   usage: AIUsage;
   durationMs: number;
 }
+
+export interface AIStructuredResponse<T> extends AIResponse {
+  data: T;
+}

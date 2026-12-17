@@ -28,17 +28,23 @@ model Component {
   id String @id @default(cuid())
   type ComponentType
   name String
+  // Whole USD after the catalog seed. Null currency identifies legacy amounts.
   price Int
+  currency String?
+  brand String?
+  specifications Json?
 
-  socket String? 
+  socket String?
 
-  buildComponents BuildComponent[] 
+  buildComponents BuildComponent[]
 }
 
 model Build {
   id String @id @default(cuid())
   name String
   totalPrice Int @default(0)
+  // Existing prices must be repriced before declaring them USD.
+  currency String?
 
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

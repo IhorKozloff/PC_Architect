@@ -6,6 +6,7 @@ import { auth } from '@/auth';
 import { revalidatePath } from 'next/cache';
 import { appConfig } from '@/config/app.config';
 import { validateBuildFromCatalog } from '@/lib/build-validation.server';
+import { toComponent, usdPriceFilter } from '@/lib/catalog';
 
 export type SaveBuildFromState = {
   status: 'idle' | 'success' | 'error',
@@ -70,6 +71,7 @@ export async function saveBuild(
           data: {
             name: trimmedName,
             totalPrice,
+            currency: 'USD',
             userId: session.user.id
           }
         });
@@ -95,22 +97,18 @@ export async function saveBuild(
 }
 
 export async function getComponentsByCategory(categoryId: string): Promise<Component[]> {
-  const dbType = categoryIdToDbType[categoryId];
-
-  if (!dbType) {
+  if (!Object.hasOwn(categoryIdToDbType, categoryId)) {
     return [];
   }
 
   const components = await prisma.component.findMany({
-    where: { type: dbType },
+    where: { type: categoryIdToDbType[categoryId], ...usdPriceFilter },
+    select: {
+      id: true, type: true, name: true, socket: true, price: true,
+      currency: true, brand: true, specifications: true
+    },
     orderBy: { price: 'asc' }
   });
 
-  return components.map(c => ({
-    id: c.id,
-    type: c.type,
-    name: c.name,
-    price: c.price,
-    socket: c.socket
-  }));
+  return components.map(toComponent);
 }

@@ -8,6 +8,8 @@ export const appConfig = {
     SIGN_UP: {
       EMAIL_REQUIRED: 'Enter an email!',
       EMAIL_INVALID: 'Email format is not valid!',
+      NAME_TOO_LONG: 'Use up to 100 characters for your name.',
+      PASSWORD_TOO_LONG: 'Password exceeds the allowed length.',
       PASSWORD_TOO_SHORT: `The password must contain at least ${MIN_PASSWORD_LENGTH} characters.`,
       EMAIL_TAKEN: 'The email is already taken.'
     },
@@ -18,6 +20,7 @@ export const appConfig = {
     SAVE_BUILD: {
       SIGN_IN_REQUIRED: 'Please sign in',
       NAME_REQUIRED: 'Enter a build name',
+      INVALID_INPUT: 'Check the build name and selected components.',
       COMPONENTS_REQUIRED: 'Add at least one component',
       COMPONENTS_NOT_FOUND: 'Some components were not found',
       SAVE_FAILED: 'Failed to save the build'

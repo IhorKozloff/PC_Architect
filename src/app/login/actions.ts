@@ -1,6 +1,6 @@
 'use server';
 
-import { signIn } from '@/auth';
+import { auth, signIn, signOut } from '@/auth';
 import { AuthError } from 'next-auth';
 import { parseAuthFormData, validateAuthData } from '../signup/actions/signupValidation';
 import { appConfig } from '@/config/app.config';
@@ -13,7 +13,7 @@ export async function loginAction(
 ): Promise<LoginState> {
 
   const authData = parseAuthFormData(formData);
-  const validationResult = validateAuthData(authData);
+  const validationResult = validateAuthData(authData, 'login');
 
   if (!validationResult.success) {
     return {
@@ -40,8 +40,8 @@ export async function loginAction(
   return {};
 }
 
-import { signOut } from '@/auth';
-
 export async function logoutAction() {
+  const session = await auth();
+  if (!session?.user?.id) return;
   await signOut({ redirectTo: '/' });
 }

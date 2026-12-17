@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { MAX_ACTION_BODY_BYTES } from '@/config/request-limits';
 
 const PUBLIC_PATH = new Set(['/', '/login', '/signup']);
 
@@ -11,6 +12,11 @@ export function isPublicPath(pathname: string) {
 }
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Return 413 before Next.js wraps a Server Action body limit error in a 500.
+  if (request.method === 'POST' && Number(request.headers.get('content-length')) > MAX_ACTION_BODY_BYTES) {
+    return new NextResponse(null, { status: 413 });
+  }
 
   if (isPublicPath(pathname)) {
     return NextResponse.next();

@@ -29,6 +29,17 @@ describe('parseAuthFormData', () => {
 });
 
 describe('validateAuthData', () => {
+  it('checks field and UTF-8 byte limits before authentication', () => {
+    const valid = { name: 'a'.repeat(100), email: 'a'.repeat(249) + '@b.co', password: 'я'.repeat(36) };
+    expect(validateAuthData(valid).success).toBe(true);
+    expect(validateAuthData({ ...valid, name: valid.name + 'a' }).success).toBe(false);
+    expect(validateAuthData({ ...valid, email: 'a' + valid.email }).success).toBe(false);
+    const legacy = { ...valid, password: valid.password + 'a' };
+    expect(validateAuthData(legacy).success).toBe(false);
+    expect(validateAuthData(legacy, 'login').success).toBe(true);
+    expect(validateAuthData({ ...valid, password: 'a'.repeat(1025) }, 'login').success).toBe(false);
+  });
+
   it('returns error when email is missing', () => {
     const result = validateAuthData(
       authTestData.missingEmail

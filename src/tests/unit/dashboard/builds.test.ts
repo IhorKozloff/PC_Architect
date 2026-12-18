@@ -1,3 +1,4 @@
+import { revalidatePath } from 'next/cache';
 import { auth } from '@/auth';
 import { prisma } from '../../../../prisma/prisma';
 import { saveBuildAction } from '@/app/dashboard/actions';
@@ -102,6 +103,27 @@ test('renames and deletes only the matching owned record', async () => {
   expect(db.delete).toHaveBeenCalledWith({ where });
 });
 
+test.each([
+  ['publish', true], ['unpublish', false]
+] as const)('%s updates only the owned build and refreshes both lists', async (operation, isPublic) => {
+  const updated = { ...row, isPublic };
+  db.update.mockResolvedValueOnce(updated);
+  expect(await manageBuild(operation, row.id)).toEqual({ success: true });
+  expect(db.update).toHaveBeenCalledWith({ where, data: { isPublic } });
+  expect(revalidatePath).toHaveBeenCalledWith('/dashboard/builds');
+  expect(revalidatePath).toHaveBeenCalledWith('/dashboard/builds/explore');
+  db.findMany.mockResolvedValueOnce([updated]);
+  expect(await listBuilds()).toMatchObject([{ id: row.id, isPublic }]);
+});
+
+test('rejects visibility changes without a session or with an invalid id', async () => {
+  (auth as jest.Mock).mockResolvedValueOnce(null);
+  expect((await manageBuild('publish', row.id)).success).toBe(false);
+  expect((await manageBuild('unpublish', 'bad/id')).success).toBe(false);
+  expect(db.update).not.toHaveBeenCalled();
+  expect(revalidatePath).not.toHaveBeenCalled();
+});
+
 test('legacy prices are never shown as USD or silently dropped on edit', async () => {
   const legacy = { ...row, components: [{ component: { ...part, currency: null } }] };
   db.findMany.mockResolvedValueOnce([legacy]);
@@ -119,17 +141,30 @@ test('rechecks ownership when the session changes, including public builds', asy
   expect(db.findMany.mock.calls[1][0].where).toEqual({ userId: 'other' });
 });
 
-test('explore only returns public builds by others and exposes only their display name', async () => {
+test('guests can browse public builds but cannot copy them or access personal builds', async () => {
+  (auth as jest.Mock).mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+  db.findMany.mockResolvedValueOnce([row, { ...row, id: 'shared', isPublic: true }]);
+  expect(await listBuilds('explore')).toMatchObject([{ id: 'shared', owned: false, canCopy: false }]);
+  expect(db.findMany.mock.calls[0][0].where).toEqual({ isPublic: true });
+  expect(await manageBuild('duplicate', 'shared')).toMatchObject({ success: false });
+  expect(prisma.$transaction).not.toHaveBeenCalled();
+  await expect(listBuilds()).rejects.toThrow('NEXT_REDIRECT');
+  expect(db.findMany).toHaveBeenCalledTimes(1);
+});
+
+test('explore includes public builds from all owners and hides private builds and email addresses', async () => {
   const other = { ...row, userId: 'other', user: { name: 'Alex', email: 'private@example.com' } };
   db.findMany.mockResolvedValueOnce([
-    { ...row, isPublic: true }, other,
+    { ...row, id: 'private' }, { ...row, isPublic: true }, other,
     { ...other, isPublic: true, id: 'shared' },
     { ...other, isPublic: true, id: 'hidden', user: { name: 'private@example.com' } }
   ]);
   const builds = await listBuilds('explore');
-  expect(db.findMany.mock.calls[0][0].where).toEqual({ isPublic: true, userId: { not: 'owner' } });
+  expect(builds.map(build => build.isPublic)).toEqual([true, true, true]);
+  expect(db.findMany.mock.calls[0][0].where).toEqual({ isPublic: true });
   expect(db.findMany.mock.calls[0][0].select.user).toEqual({ select: { name: true } });
   expect(builds).toMatchObject([
+    { id: 'mine', author: null, owned: true, canCopy: true },
     { id: 'shared', author: 'Alex', owned: false }, { id: 'hidden', author: 'Anonymous', owned: false }
   ]);
   expect(JSON.stringify(builds)).not.toMatch(/userId|private@example|"user"/);
@@ -152,6 +187,8 @@ test('public access permits copying but grants no write or editor access to the 
   expect(await getEditableBuild('shared')).toBeNull();
   expect((await edit('shared')).status).toBe('error');
   expect((await manageBuild('rename', 'shared', 'Hijack')).success).toBe(false);
+  expect((await manageBuild('publish', 'shared')).success).toBe(false);
+  expect((await manageBuild('unpublish', 'shared')).success).toBe(false);
   expect((await manageBuild('delete', 'shared')).success).toBe(false);
   for (const [args] of [...db.update.mock.calls, ...db.delete.mock.calls]) {
     expect(args.where).toEqual({ id: 'shared', userId: 'owner' });

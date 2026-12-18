@@ -11,7 +11,10 @@ import { manageBuild, type Operation } from './actions';
 import type { SavedBuild } from './data';
 import { BuildCard } from './BuildCard';
 
-const messages = { delete: 'Build deleted', rename: 'Build renamed', duplicate: 'Build duplicated' };
+const messages = {
+  delete: 'Build deleted', rename: 'Build renamed', duplicate: 'Build duplicated',
+  publish: 'Build made public', unpublish: 'Build made private'
+};
 
 function NewBuild({ first = false }) {
   return (
@@ -93,9 +96,10 @@ export function BuildList({ builds, explore = false }: { builds: SavedBuild[]; e
           <div className="space-y-3">
             {!visible.length && <p role="status" className="py-10 text-center">No builds match your search.</p>}
             {visible.map(build => (
-              <BuildCard key={build.id} build={build} expanded={expanded === build.id} pending={pending}
+              <BuildCard key={build.id} build={build} explore={explore} expanded={expanded === build.id} pending={pending}
                 toggle={() => setExpanded(expanded === build.id ? null : build.id)}
-                act={operation => operation === 'duplicate' ? run(operation, build) : setModal({ operation, build })} />
+                act={operation => operation === 'rename' || operation === 'delete'
+                  ? setModal({ operation, build }) : run(operation, build)} />
             ))}
           </div>
         </>

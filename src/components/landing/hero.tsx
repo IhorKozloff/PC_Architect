@@ -87,6 +87,9 @@ export function Hero() {
         <Link href={appConfig.ROUTES.dashboard} className={cn(buttonVariants(), 'mt-6 h-12 gap-3 rounded-lg bg-landing-orange px-6 text-base text-landing-background shadow-lg shadow-landing-orange/20 hover:bg-landing-orange-hover active:bg-landing-orange-hover focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-landing-ice motion-reduce:transition-none motion-reduce:active:translate-y-0')}>
           {appConfig.TEXT.LANDING.HERO.CTA_BUTTON_MAIN} <ArrowUpRight aria-hidden="true" className="size-5" />
         </Link>
+        <Link href={appConfig.ROUTES.explore} className="mt-3 flex h-12 w-fit items-center rounded-lg border border-landing-ice px-6 font-medium text-landing-ice hover:bg-landing-ice/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-landing-ice sm:mt-6 sm:ml-3 sm:inline-flex">
+          Explore Builds
+        </Link>
         <p className="mt-4 text-xs text-landing-muted">{content.SIGN_IN_TEXT}</p>
         <ul className="mt-8 grid grid-cols-1 gap-4 border-t border-landing-border pt-5 sm:grid-cols-3 sm:gap-3">
           {appConfig.TEXT.LANDING.HERO.FEATURES_LIST.map(({ primary, secondary, iconName }) => {

@@ -9,10 +9,9 @@ export function validBuildId(id: unknown): id is string {
   return typeof id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(id);
 }
 
-async function owner() {
-  const session = await auth();
-  if (!validBuildId(session?.user?.id)) redirect('/login');
-  return session.user.id;
+async function viewerId() {
+  const id = (await auth())?.user?.id;
+  return validBuildId(id) ? id : null;
 }
 
 const selection = {
@@ -22,9 +21,10 @@ const selection = {
 
 export async function listBuilds(scope: 'mine' | 'explore' = 'mine') {
   const explore = scope === 'explore';
-  const userId = await owner();
+  const userId = await viewerId();
+  if (!userId && !explore) redirect('/login');
   const rows = await prisma.build.findMany({
-    where: explore ? { isPublic: true, userId: { not: userId } } : { userId },
+    where: explore || !userId ? { isPublic: true } : { userId },
     select: {
       ...selection, userId: true, isPublic: true,
       user: explore && { select: { name: true } }
@@ -33,14 +33,14 @@ export async function listBuilds(scope: 'mine' | 'explore' = 'mine') {
   });
 
   return rows.flatMap(({ id, name, createdAt, components, userId: authorId, isPublic, user }) => {
-    const owned = authorId === userId;
-    if (explore ? owned || !isPublic : !owned) return [];
+    const owned = userId !== null && authorId === userId;
+    if (explore ? !isPublic : !owned) return [];
     const author = user?.name?.trim();
     const parts = components.map(row => row.component);
     const priced = parts.every(part => part.currency === 'USD' && part.price > 0);
     const result = validateBuild({ components: parts, componentIds: parts.map(part => part.id) });
     return {
-      id, name, createdAt, owned,
+      id, name, createdAt, owned, isPublic, canCopy: userId !== null,
       author: owned ? null : author && !author.includes('@') ? author : 'Anonymous',
       parts: parts.map(({ id, name, type, price, currency }) => ({
         id, name, category: dbTypeToCategoryId[type],
@@ -55,7 +55,8 @@ export async function listBuilds(scope: 'mine' | 'explore' = 'mine') {
 export type SavedBuild = Awaited<ReturnType<typeof listBuilds>>[number];
 
 export async function getEditableBuild(id: unknown) {
-  const userId = await owner();
+  const userId = await viewerId();
+  if (!userId) redirect('/login');
   if (!validBuildId(id)) return null;
   const row = await prisma.build.findUnique({ where: { id, userId }, select: selection }).catch(() => null);
   if (!row) return null;

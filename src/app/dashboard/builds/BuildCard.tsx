@@ -1,6 +1,6 @@
 import { CompatibilityReport } from './CompatibilityReport';
 import Link from 'next/link';
-import { ChevronDown, Copy, PcCase, Pencil, Trash2 } from 'lucide-react';
+import { ChevronDown, Copy, Globe, Lock, PcCase, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { componentCategories } from '@/lib/constants';
 import { cn, formatUsd } from '@/lib/utils';
@@ -47,17 +47,17 @@ function Details({ build }: { build: SavedBuild }) {
 
 type Props = {
   build: SavedBuild;
+  explore: boolean;
   expanded: boolean;
   pending: boolean;
   toggle: () => void;
   act: (operation: Operation) => void;
 };
 
-export function BuildCard({ build, expanded, pending, toggle, act }: Props) {
+export function BuildCard({ build, explore, expanded, pending, toggle, act }: Props) {
   const panel = 'parts-' + build.id;
   return (
-    <article className={cn('rounded-2xl border bg-card motion-safe:transition-colors',
-      expanded && !build.owned ? 'border-primary/70' : 'border-border',
+    <article className={cn('rounded-2xl border border-border bg-card motion-safe:transition-colors',
       !expanded && 'hover:border-accent/40')}>
       <h2>
         <button type="button" aria-expanded={expanded} aria-controls={panel} onClick={toggle}
@@ -67,6 +67,11 @@ export function BuildCard({ build, expanded, pending, toggle, act }: Props) {
           <span className="col-start-2 text-xs text-muted-foreground">
             {build.author && <span className="mr-2 wrap-anywhere">By {build.author}</span>}
             {date.format(build.createdAt)} <span className="ml-2 inline-block text-accent">{build.parts.length} {build.parts.length === 1 ? 'part' : 'parts'}</span>
+            {build.owned && (
+              <span className={cn('ml-2 inline-block', build.isPublic ? 'text-emerald-300' : 'text-slate-300')}>
+                {build.isPublic ? 'Public' : 'Private'}
+              </span>
+            )}
           </span>
           <span className="col-start-2 font-mono font-semibold sm:col-start-3 sm:row-span-2 sm:row-start-1">{price(build.total)}</span>
           <ChevronDown aria-hidden className={cn('col-start-3 row-span-2 row-start-1 size-5 motion-safe:transition-transform sm:col-start-4', expanded && 'rotate-180')} />
@@ -78,11 +83,30 @@ export function BuildCard({ build, expanded, pending, toggle, act }: Props) {
           <div className="border-y border-border bg-background/50 px-4 pb-5 sm:px-6">
             <Details build={build} />
           </div>
-          <div className="grid grid-cols-2 gap-2 p-4 sm:flex sm:px-6 [&>*]:h-11 [&>*]:motion-reduce:transition-none">
+          <div className="grid grid-cols-1 gap-2 p-4 min-[380px]:grid-cols-2 sm:flex sm:flex-wrap sm:px-6 [&>*]:h-11 [&>*]:motion-reduce:transition-none">
             {build.owned && <Button disabled={pending} variant="outline" onClick={() => act('rename')}><Pencil />Rename</Button>}
-            <Button disabled={pending} variant="outline" onClick={() => act('duplicate')}><Copy />Duplicate</Button>
+            {build.canCopy ? (
+              <Button disabled={pending} variant="outline" onClick={() => act('duplicate')}>
+                <Copy />{explore ? 'Copy build' : 'Duplicate'}
+              </Button>
+            ) : (
+              <span tabIndex={0} role="group" aria-label="Copy build" aria-describedby={panel + '-hint'}
+                className="group relative cursor-not-allowed rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
+                <Button disabled variant="outline" className="h-full w-full" aria-describedby={panel + '-hint'}>
+                  <Copy />Copy build
+                </Button>
+                <span role="tooltip" id={panel + '-hint'}
+                  className="absolute bottom-full left-0 z-10 hidden w-48 rounded-lg border border-border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg group-hover:block group-focus-within:block">
+                  Log in to copy this build.
+                </span>
+              </span>
+            )}
             {build.owned && (
               <>
+                <Button disabled={pending} variant="outline" className="col-span-full"
+                  onClick={() => act(build.isPublic ? 'unpublish' : 'publish')}>
+                  {build.isPublic ? <><Lock />Make private</> : <><Globe />Make public</>}
+                </Button>
                 <Button disabled={pending} variant="outline" className="text-red-300" onClick={() => act('delete')}><Trash2 />Delete</Button>
                 <Button className="sm:ml-auto" nativeButton={false} render={<Link href={'/dashboard?edit=' + encodeURIComponent(build.id)} />}>Edit build</Button>
               </>

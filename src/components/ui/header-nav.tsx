@@ -15,13 +15,18 @@ export function HeaderNav({ session }: IProps) {
   if (!session || !session.user) {
     return (
       <>
-        {pathname !== '/login' && <div className="flex min-w-0 items-center justify-between gap-4">
+        {pathname !== '/login' && <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <Link href={session?.user ? '/dashboard' : '/'} className="rounded-sm text-lg font-semibold tracking-tight text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:text-xl">PC <span className="text-primary">Architect</span></Link>
           </div>
-          <div className="flex shrink-0 justify-end"><Button nativeButton={false} render={<Link href="/login" />} variant={'secondary'} size={'sm'} className="h-10 border border-accent bg-transparent px-4 text-foreground hover:bg-accent/10 active:bg-accent/15 focus-visible:border-accent focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none">
-            Log In
-          </Button></div>
+          <div className="flex shrink-0 gap-2">
+            {[['/login', 'Log In'], ['/signup', 'Sign Up']].map(([href, label]) => (
+              <Button key={href} nativeButton={false} render={<Link href={href} />} variant="secondary" size="sm"
+                className="h-10 border border-accent bg-transparent px-2 text-foreground hover:bg-accent/10 active:bg-accent/15 focus-visible:border-accent focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none min-[380px]:px-4">
+                {label}
+              </Button>
+            ))}
+          </div>
         </div>}
       </>
     );

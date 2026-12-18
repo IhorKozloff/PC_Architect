@@ -142,6 +142,7 @@ export const appConfig = {
     },
   },
   ROUTES: {
-    dashboard: '/dashboard'
+    dashboard: '/dashboard',
+    explore: '/dashboard/builds/explore'
   }
 } as const;

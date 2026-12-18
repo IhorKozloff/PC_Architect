@@ -85,9 +85,22 @@ export function BuildCard({ build, explore, expanded, pending, toggle, act }: Pr
           </div>
           <div className="grid grid-cols-1 gap-2 p-4 min-[380px]:grid-cols-2 sm:flex sm:flex-wrap sm:px-6 [&>*]:h-11 [&>*]:motion-reduce:transition-none">
             {build.owned && <Button disabled={pending} variant="outline" onClick={() => act('rename')}><Pencil />Rename</Button>}
-            <Button disabled={pending} variant="outline" onClick={() => act('duplicate')}>
-              <Copy />{explore ? 'Copy build' : 'Duplicate'}
-            </Button>
+            {build.canCopy ? (
+              <Button disabled={pending} variant="outline" onClick={() => act('duplicate')}>
+                <Copy />{explore ? 'Copy build' : 'Duplicate'}
+              </Button>
+            ) : (
+              <span tabIndex={0} role="group" aria-label="Copy build" aria-describedby={panel + '-hint'}
+                className="group relative cursor-not-allowed rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
+                <Button disabled variant="outline" className="h-full w-full" aria-describedby={panel + '-hint'}>
+                  <Copy />Copy build
+                </Button>
+                <span role="tooltip" id={panel + '-hint'}
+                  className="absolute bottom-full left-0 z-10 hidden w-48 rounded-lg border border-border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg group-hover:block group-focus-within:block">
+                  Log in to copy this build.
+                </span>
+              </span>
+            )}
             {build.owned && (
               <>
                 <Button disabled={pending} variant="outline" className="col-span-full"

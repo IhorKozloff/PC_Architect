@@ -141,6 +141,17 @@ test('rechecks ownership when the session changes, including public builds', asy
   expect(db.findMany.mock.calls[1][0].where).toEqual({ userId: 'other' });
 });
 
+test('guests can browse public builds but cannot copy them or access personal builds', async () => {
+  (auth as jest.Mock).mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+  db.findMany.mockResolvedValueOnce([row, { ...row, id: 'shared', isPublic: true }]);
+  expect(await listBuilds('explore')).toMatchObject([{ id: 'shared', owned: false, canCopy: false }]);
+  expect(db.findMany.mock.calls[0][0].where).toEqual({ isPublic: true });
+  expect(await manageBuild('duplicate', 'shared')).toMatchObject({ success: false });
+  expect(prisma.$transaction).not.toHaveBeenCalled();
+  await expect(listBuilds()).rejects.toThrow('NEXT_REDIRECT');
+  expect(db.findMany).toHaveBeenCalledTimes(1);
+});
+
 test('explore includes public builds from all owners and hides private builds and email addresses', async () => {
   const other = { ...row, userId: 'other', user: { name: 'Alex', email: 'private@example.com' } };
   db.findMany.mockResolvedValueOnce([
@@ -153,7 +164,7 @@ test('explore includes public builds from all owners and hides private builds an
   expect(db.findMany.mock.calls[0][0].where).toEqual({ isPublic: true });
   expect(db.findMany.mock.calls[0][0].select.user).toEqual({ select: { name: true } });
   expect(builds).toMatchObject([
-    { id: 'mine', author: null, owned: true },
+    { id: 'mine', author: null, owned: true, canCopy: true },
     { id: 'shared', author: 'Alex', owned: false }, { id: 'hidden', author: 'Anonymous', owned: false }
   ]);
   expect(JSON.stringify(builds)).not.toMatch(/userId|private@example|"user"/);

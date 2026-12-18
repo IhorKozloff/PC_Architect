@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { MAX_ACTION_BODY_BYTES } from '@/config/request-limits';
 
-const PUBLIC_PATH = new Set(['/', '/login', '/signup']);
+const PUBLIC_PATH = new Set(['/', '/login', '/signup', '/dashboard/builds/explore']);
 
 // This function can be marked `async` if using `await` inside
 export function isPublicPath(pathname: string) {

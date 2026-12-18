@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "generate": "npx prisma generate",
     "test": "jest",
     "test:e2e": "./node_modules/.bin/dotenv -e .env.test -- ./node_modules/.bin/playwright test src/tests/e2e/signup.spec.ts --project=chromium"

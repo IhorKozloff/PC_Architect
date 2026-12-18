@@ -6,7 +6,7 @@ import { prisma } from '../../../../prisma/prisma';
 import { saveBuild } from '../actions';
 import { validBuildId } from './data';
 
-export type Operation = 'rename' | 'delete' | 'duplicate';
+export type Operation = 'rename' | 'delete' | 'duplicate' | 'publish' | 'unpublish';
 
 export async function manageBuild(operation: Operation, id: string, name?: string) {
   const failure = { success: false, error: 'Unable to change this build. Please try again.' };
@@ -15,6 +15,10 @@ export async function manageBuild(operation: Operation, id: string, name?: strin
     if (!userId || !validBuildId(id)) return failure;
     const where = { id, userId };
     switch (operation) {
+    case 'publish':
+    case 'unpublish':
+      await prisma.build.update({ where, data: { isPublic: operation === 'publish' } });
+      break;
     case 'rename':
       if (typeof name !== 'string' || !name.trim() || name.length > 100) {
         return { success: false, error: 'Enter a name between 1 and 100 characters.' };

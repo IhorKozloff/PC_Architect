@@ -24,7 +24,7 @@ export async function listBuilds(scope: 'mine' | 'explore' = 'mine') {
   const explore = scope === 'explore';
   const userId = await owner();
   const rows = await prisma.build.findMany({
-    where: explore ? { isPublic: true, userId: { not: userId } } : { userId },
+    where: explore ? { isPublic: true } : { userId },
     select: {
       ...selection, userId: true, isPublic: true,
       user: explore && { select: { name: true } }
@@ -34,13 +34,13 @@ export async function listBuilds(scope: 'mine' | 'explore' = 'mine') {
 
   return rows.flatMap(({ id, name, createdAt, components, userId: authorId, isPublic, user }) => {
     const owned = authorId === userId;
-    if (explore ? owned || !isPublic : !owned) return [];
+    if (explore ? !isPublic : !owned) return [];
     const author = user?.name?.trim();
     const parts = components.map(row => row.component);
     const priced = parts.every(part => part.currency === 'USD' && part.price > 0);
     const result = validateBuild({ components: parts, componentIds: parts.map(part => part.id) });
     return {
-      id, name, createdAt, owned,
+      id, name, createdAt, owned, isPublic,
       author: owned ? null : author && !author.includes('@') ? author : 'Anonymous',
       parts: parts.map(({ id, name, type, price, currency }) => ({
         id, name, category: dbTypeToCategoryId[type],

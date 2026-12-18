@@ -3,22 +3,13 @@
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Component, ComponentCategory } from '@/lib/types';
+import { Component } from '@/lib/types';
 import { cn, formatUsd } from '@/lib/utils';
-import { Box, Cpu, Fan, HardDrive, MemoryStick, Monitor, Plus, Server, Zap } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { iconMap } from './category-icons';
 import { useState } from 'react';
 import { AddComponentDialogContent } from './AddComponentDialogContent';
 
-const iconMap: Record<ComponentCategory['icon'], React.ElementType> = {
-  Cpu,
-  Monitor,
-  Server,
-  MemoryStick,
-  HardDrive,
-  Zap,
-  Box,
-  Fan
-};
 interface IProps {
   components: CategoryRow[];
   selectedByCategory: Record<string, Component | null>;

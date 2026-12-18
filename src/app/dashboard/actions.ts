@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { appConfig } from '@/config/app.config';
 import { validateBuildFromCatalog } from '@/lib/build-validation.server';
 import { toComponent, usdPriceFilter } from '@/lib/catalog';
+import { validBuildId } from './builds/data';
 
 const maxComponents = Object.keys(categoryIdToDbType).length;
 const maxIdLength = 64;
@@ -21,6 +22,13 @@ export async function saveBuildAction(
   _prevState: SaveBuildFromState,
   formData: FormData
 ): Promise<SaveBuildFromState> {
+  if (!(formData instanceof FormData)) {
+    return { status: 'error', message: appConfig.ERRORS.SAVE_BUILD.INVALID_INPUT };
+  }
+  const id = formData.get('buildId');
+  if (id !== null && !validBuildId(id)) {
+    return { status: 'error', message: appConfig.ERRORS.SAVE_BUILD.INVALID_INPUT };
+  }
   const name = formData.get('name') ?? '';
   const ids = formData.get('componentIds') ?? '';
   if (typeof name !== 'string' || typeof ids !== 'string' ||
@@ -32,7 +40,7 @@ export async function saveBuildAction(
     .map((id) => id.trim())
     .filter(Boolean);
 
-  const result = await saveBuild(name, componentIds);
+  const result = await saveBuild(name, componentIds, id ?? undefined);
 
   if (!result.success) {
     return {
@@ -49,7 +57,8 @@ export async function saveBuildAction(
 
 export async function saveBuild(
   name: string,
-  componentIds: string[]
+  componentIds: string[],
+  buildId?: string
 ): Promise<{ success: true; buildId: string } | { success: false; error: string }> {
   const session = await auth();
 
@@ -57,7 +66,8 @@ export async function saveBuild(
     return { success: false, error: appConfig.ERRORS.SAVE_BUILD.SIGN_IN_REQUIRED };
   }
 
-  if (typeof name !== 'string' || name.length > maxNameLength ||
+  if ((buildId !== undefined && !validBuildId(buildId)) ||
+      typeof name !== 'string' || name.length > maxNameLength ||
       !Array.isArray(componentIds) || componentIds.length > maxComponents ||
       componentIds.some(id => typeof id !== 'string' || !id.trim() || id.length > maxIdLength)) {
     return { success: false, error: appConfig.ERRORS.SAVE_BUILD.INVALID_INPUT };
@@ -80,7 +90,20 @@ export async function saveBuild(
       return { success: false, error: appConfig.ERRORS.SAVE_BUILD.COMPONENTS_NOT_FOUND };
     }
 
-    const build = await prisma.$transaction(
+    if (issues.some(check => check.ruleId === 'unique-categories')) {
+      return { success: false, error: appConfig.ERRORS.SAVE_BUILD.INVALID_INPUT };
+    }
+
+    const build = buildId ? await prisma.build.update({
+      where: { id: buildId, userId: session.user.id },
+      data: {
+        name: trimmedName, totalPrice, currency: 'USD',
+        components: {
+          deleteMany: {},
+          create: componentIds.map(componentId => ({ componentId }))
+        }
+      }
+    }) : await prisma.$transaction(
       async (tx) => {
         const newBuild = await tx.build.create({
           data: {
@@ -103,6 +126,8 @@ export async function saveBuild(
     );
 
     revalidatePath('/dashboard');
+    revalidatePath('/dashboard/builds');
+    if (buildId) revalidatePath('/dashboard/builds/explore');
 
     return { success: true, buildId: build.id };
   } catch {

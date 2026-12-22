@@ -1,4 +1,5 @@
 import { auth } from '@/auth';
+import { isBuildAnalysisEnabled } from '@/lib/ai/build-analyzer/enabled.server';
 import { redirect } from 'next/navigation';
 import { validateBuild } from '@/lib/build-validation';
 import { toComponent } from '@/lib/catalog';
@@ -22,6 +23,9 @@ const selection = {
 export async function listBuilds(scope: 'mine' | 'explore' = 'mine') {
   const explore = scope === 'explore';
   const userId = await viewerId();
+  const analysisAccess = isBuildAnalysisEnabled()
+    ? (userId ? 'allowed' as const : 'guest' as const)
+    : null;
   if (!userId && !explore) redirect('/login');
   const rows = await prisma.build.findMany({
     where: explore || !userId ? { isPublic: true } : { userId },
@@ -41,6 +45,7 @@ export async function listBuilds(scope: 'mine' | 'explore' = 'mine') {
     const result = validateBuild({ components: parts, componentIds: parts.map(part => part.id) });
     return {
       id, name, createdAt, owned, isPublic, canCopy: userId !== null,
+      analysisAccess,
       author: owned ? null : author && !author.includes('@') ? author : 'Anonymous',
       parts: parts.map(({ id, name, type, price, currency }) => ({
         id, name, category: dbTypeToCategoryId[type],

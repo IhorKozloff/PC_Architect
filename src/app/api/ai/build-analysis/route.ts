@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 
 import { auth } from '@/auth';
+import { prisma } from '../../../../../prisma/prisma';
+import { isBuildAnalysisEnabled } from '@/lib/ai/build-analyzer/enabled.server';
 
 import {
   analyzeBuild,
@@ -13,11 +15,7 @@ import { buildAnalysisRequestSchema } from
   '@/app/api/schemas/build-analysis-request';
 
 export async function POST(request: Request) {
-  // Temporarily allow AI analysis only in local development.
-  if (
-    process.env.NODE_ENV !== 'development' ||
-    process.env.VERCEL_ENV
-  ) {
+  if (!isBuildAnalysisEnabled()) {
     return NextResponse.json(
       { error: 'Not found' },
       { status: 404 },
@@ -74,8 +72,22 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. AI analysis
-    const result = await analyzeBuild(parsed.data);
+    // 5. Only read components from an accessible saved build.
+    const build = await prisma.build.findFirst({
+      where: {
+        id: parsed.data.buildId,
+        OR: [{ userId: session.user.id }, { isPublic: true }],
+      },
+      select: { components: { select: { componentId: true } } },
+    });
+
+    if (!build) {
+      return NextResponse.json({ error: 'Build not found' }, { status: 404 });
+    }
+
+    const result = await analyzeBuild({
+      componentIds: build.components.map(({ componentId }) => componentId),
+    });
 
     // 6. Successful response
     return NextResponse.json(
@@ -112,7 +124,6 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: 'AI analysis failed',
-          code: error.code,
         },
         { status },
       );

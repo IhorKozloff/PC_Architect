@@ -1,9 +1,10 @@
-import { getComponentsByCategory, saveBuild } from '@/app/dashboard/actions';
+import { getComponentsByCategory, saveBuild, saveBuildAction } from '@/app/dashboard/actions';
+import { auth } from '@/auth';
 import { formatUsd } from '@/lib/utils';
 import { validateBuildFromCatalog } from '@/lib/build-validation.server';
 import { prisma } from '../../../../prisma/prisma';
 
-jest.mock('@/auth', () => ({ auth: async () => ({ user: { id: 'owner' } }) }));
+jest.mock('@/auth', () => ({ auth: jest.fn(async () => ({ user: { id: 'owner' } })) }));
 jest.mock('next/cache', () => ({ revalidatePath: jest.fn() }));
 jest.mock('../../../../prisma/prisma', () => ({
   prisma: { component: { findMany: jest.fn() }, $transaction: jest.fn() }
@@ -21,6 +22,29 @@ const findMany = prisma.component.findMany as jest.Mock;
 const transaction = prisma.$transaction as jest.Mock;
 
 beforeEach(() => jest.clearAllMocks());
+
+test('requires a valid session before reading or writing dashboard data', async () => {
+  (auth as jest.Mock).mockResolvedValueOnce(null).mockResolvedValueOnce({ user: {} }).mockResolvedValueOnce(null);
+  expect(await getComponentsByCategory('storage')).toEqual([]);
+  expect((await saveBuild('PC', ['disk'])).success).toBe(false);
+  const form = new FormData();
+  form.set('name', 'PC');
+  form.set('componentIds', 'disk');
+  expect((await saveBuildAction({ status: 'idle' }, form)).status).toBe('error');
+  expect(findMany).not.toHaveBeenCalled();
+  expect(transaction).not.toHaveBeenCalled();
+});
+
+test('bounds both the direct action and serialized form before catalog lookup', async () => {
+  expect((await saveBuild('a'.repeat(101), ['disk'])).success).toBe(false);
+  expect((await saveBuild('PC', ['a'.repeat(65)])).success).toBe(false);
+  expect((await saveBuild('PC', Array(9).fill('disk'))).success).toBe(false);
+  const form = new FormData();
+  form.set('name', 'PC');
+  form.set('componentIds', ','.repeat(520) + 'disk');
+  expect((await saveBuildAction({ status: 'idle' }, form)).status).toBe('error');
+  expect(findMany).not.toHaveBeenCalled();
+});
 
 test('checks catalog JSON on the server and isolates malformed specifications', async () => {
   findMany.mockResolvedValueOnce([

@@ -18,6 +18,7 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedByCategory: Record<string, Component | null>;
+  buildId?: string;
   defaultName?: string;
   redirectPath?: string;
 }
@@ -26,6 +27,7 @@ export function SaveBuildDialog({
   open,
   onOpenChange,
   selectedByCategory,
+  buildId,
   defaultName,
   redirectPath
 }: Props) {
@@ -46,7 +48,9 @@ export function SaveBuildDialog({
   };
 
   const [ , formAction, pending] = useActionState(async (previousState: SaveBuildFromState, formData: FormData) => {
-    const state = await saveBuildAction(previousState, formData);
+    const state = await saveBuildAction(previousState, formData).catch(() => ({
+      status: 'error' as const, message: 'Failed to save build'
+    }));
 
     if (state.status === 'success') {
       toast.success('Build saved successfully!');
@@ -79,9 +83,11 @@ export function SaveBuildDialog({
             name="name"
             placeholder={appConfig.TEXT.DASHBOARD.SAVE_BUILD_DIALOG.placeholder}
             value={buildName}
+            maxLength={100}
             required
             onChange={(event) => setBuildName(event.target.value)}
           />
+          {buildId && <input type="hidden" name="buildId" value={buildId} />}
           <input type="hidden" name="componentIds" value={getComponentIdsString(componentIds)} />
 
           <DialogFooter className="border-border bg-background/60" id="save-build-modal-window">

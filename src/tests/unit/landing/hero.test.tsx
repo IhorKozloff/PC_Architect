@@ -31,6 +31,7 @@ describe('Hero', () => {
 
     expect(btn).toBeInTheDocument();
     expect(btn).toHaveAttribute('href', appConfig.ROUTES.dashboard);
+    expect(screen.getByRole('link', { name: 'Explore Builds' })).toHaveAttribute('href', '/dashboard/builds/explore');
   });
 
   test('renders all feature blocks', () => {

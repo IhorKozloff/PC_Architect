@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PC Architect
 
-## Getting Started
+PC Architect is a full-stack web application designed to help users
+build custom PCs, explore hardware components, check compatibility,
+and manage their builds within a specified budget.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- Interactive PC builder with eight hardware categories.
+- Hardware catalog featuring over 110 components with detailed
+  technical specifications.
+- Compatibility Engine with 20 automated hardware and validation checks.
+- Real-time build cost calculation and budget validation.
+- User authentication and personal accounts.
+- Ability to save custom PC builds.
+- Responsive user interface.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Compatibility Engine
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The application uses deterministic validation rules to analyze
+hardware compatibility, including CPU sockets, memory types,
+motherboard form factors, GPU dimensions, power supply requirements,
+cooling systems, and storage interfaces.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Each check returns a clear status and explanation based on
+available hardware specifications.
 
-## Learn More
+## AI Integration (In Development)
 
-To learn more about Next.js, take a look at the following resources:
+An AI-powered Build Analyzer is currently in development using
+Google Gemini API.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The planned functionality includes personalized hardware recommendations,
+structured build analysis, and explanations based on verified catalog
+data and Compatibility Engine results.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The AI infrastructure includes structured responses, Zod validation,
+error handling, request timeouts, and retry strategies with
+exponential backoff.
 
-## Deploy on Vercel
+## Tech Stack
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Frontend
+- Next.js
+- React
+- TypeScript
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Backend & Database
+- Next.js Server Actions
+- REST API
+- PostgreSQL
+- Prisma ORM
+- Auth.js
+- Zod
+
+### Artificial Intelligence
+- Google Gemini API
+- Structured Output
+- Prompt Engineering
+- Context Engineering (in development)
+
+### Testing
+- Jest
+- Playwright
+- ESLint
+
+## Project Status
+
+Actively developed and maintained. The core PC-building functionality
+and Compatibility Engine are implemented, with AI-powered features
+currently under development.
+
+## Author
+
+**Ihor Kozlov**

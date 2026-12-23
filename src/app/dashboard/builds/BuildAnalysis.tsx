@@ -4,6 +4,8 @@ import { useId, useState } from 'react';
 import { LoaderCircle, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
+import { BuildAnalysisReport, type ReportData } from './BuildAnalysisReport';
+
 function analysisError(status: number) {
   switch (status) {
   case 401: return 'Log in to analyze this build.';
@@ -16,7 +18,7 @@ function analysisError(status: number) {
 
 export function useBuildAnalysis(buildId: string) {
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<string>();
+  const [result, setResult] = useState<ReportData>();
   const [error, setError] = useState<string>();
 
   async function analyze() {
@@ -34,12 +36,12 @@ export function useBuildAnalysis(buildId: string) {
         setError(analysisError(response.status));
         return;
       }
-      const data = await response.json();
-      if (!data.success || !data.result) {
+      const data: { success: boolean; result?: ReportData } = await response.json();
+      if (!data.success || !data.result?.analysis?.performance || !Array.isArray(data.result.validation?.missingCategories)) {
         setError(analysisError(500));
         return;
       }
-      setResult(JSON.stringify(data.result, null, 2));
+      setResult(data.result);
     } catch {
       setError(analysisError(500));
     } finally {
@@ -81,14 +83,5 @@ export function AnalysisResult({ analysis }: { analysis: Analysis }) {
   const { error, result, loading } = analysis;
   if (error) return <p role="alert" className="px-4 pb-4 text-sm text-red-300 sm:px-6">{error}</p>;
   if (loading || !result) return null;
-  return (
-    <details open className="mx-4 mb-4 min-w-0 rounded-lg border border-border bg-background text-sm sm:mx-6">
-      <summary className="cursor-pointer rounded-lg p-3 font-medium focus-visible:outline-2 focus-visible:outline-ring">
-        AI Analysis Result
-      </summary>
-      <pre tabIndex={0} className="max-h-80 overflow-y-auto p-3 pt-0 text-xs whitespace-pre-wrap wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring">
-        {result}
-      </pre>
-    </details>
-  );
+  return <BuildAnalysisReport result={result} />;
 }

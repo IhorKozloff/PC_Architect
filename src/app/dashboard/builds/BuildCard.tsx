@@ -55,7 +55,14 @@ type Props = {
   act: (operation: Operation) => void;
 };
 
-export function BuildCard({ build, explore, expanded, pending, toggle, act }: Props) {
+export function BuildCard(props: Props) {
+  const { id, parts, analysisAccess } = props.build;
+  // Remount on selection changes so late responses stay with the previous build.
+  const key = JSON.stringify([id, analysisAccess, parts.map(part => part.id).sort()]);
+  return <BuildCardContent key={key} {...props} />;
+}
+
+function BuildCardContent({ build, explore, expanded, pending, toggle, act }: Props) {
   const panel = 'parts-' + build.id;
   const analysis = useBuildAnalysis(build.id);
   return (

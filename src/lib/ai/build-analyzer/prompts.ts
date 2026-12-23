@@ -33,7 +33,7 @@ recommendations for improving it.
 
 # Output
 
-- Respond in Ukrainian.
+- Respond in English.
 - Keep hardware names and enum values unchanged.
 - Provide concise and actionable recommendations.
 `;

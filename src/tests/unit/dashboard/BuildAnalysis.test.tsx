@@ -14,7 +14,10 @@ const result = {
     ],
     missingInformation: ['RAM', 'Материнська плата', 'Частота RAM'],
   },
-  validation: { missingCategories: ['ram', 'motherboard'] },
+  validation: { missingCategories: ['ram', 'motherboard'], checks: [
+    { status: 'warning', message: 'Unfilled categories' },
+    { status: 'unknown', message: 'Socket data is missing' },
+  ] },
   model: 'test-model', durationMs: 2190, usage: { totalTokens: 2589 },
 };
 
@@ -50,7 +53,15 @@ it('only analyzes the clicked build and prevents duplicate requests', async () =
   screen.getByText('Частота RAM');
   screen.getByText('RAM');
   expect(screen.queryByText('Материнська плата')).toBeNull();
-  screen.getByText('test-model · 2.19 s · 2,589 tokens');
+  screen.getByText('test-model');
+  screen.getByText('2.19 s');
+  screen.getByText('2,589');
+  screen.getByText('Potential performance after completing the build.');
+  expect(screen.queryByText('Critical Compatibility Issues')).toBeNull();
+  expect(screen.getByText('Strengths').compareDocumentPosition(screen.getByText('Recommendations'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(screen.getByRole('group', { name: 'Medium confidence' }).getAttribute('aria-describedby')).toBe(
+    screen.getByText('AI-reported confidence in the assessment, not verified compatibility.').id,
+  );
   expect(screen.getByText('High').compareDocumentPosition(screen.getByText('Low'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(result.analysis.recommendations[0].priority).toBe('low');
   const toggle = screen.getByRole('button', { name: /AI Build Analysis/ });
@@ -65,17 +76,44 @@ it('omits empty sections and clears a report when parts change', async () => {
   global.fetch = jest.fn().mockResolvedValue({
     ok: true, json: async () => ({ success: true, result: {
       analysis: { ...result.analysis, missingInformation: [] },
-      validation: { missingCategories: [] },
+      validation: { missingCategories: [], checks: [] },
     } }),
   });
   const { rerender, container } = render(card('first'));
   fireEvent.click(screen.getByText('Analyze Build'));
   await screen.findByText('Build Assessment');
+  expect(screen.queryByText(/Potential performance after/)).toBeNull();
   expect(screen.queryByText(/Missing Components|Missing Information/)).toBeNull();
   expect(container.querySelector('footer, pre')).toBeNull();
   rerender(card('first', 'allowed', [{ id: 'new', name: 'Processor', category: 'cpu', price: 100 }]));
   expect(screen.queryByText('AI Build Analysis')).toBeNull();
   screen.getByText('Analyze Build');
+});
+
+it('prioritizes only failed engine checks even with a high score', async () => {
+  const checks = [...result.validation.checks,
+    { status: 'failed', message: 'CPU socket AM5 differs from motherboard socket AM4.' },
+    { status: 'failed', message: 'Insufficient PSU capacity.' },
+  ];
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true, json: async () => ({ success: true, result: {
+      ...result, analysis: { ...result.analysis, overallScore: 99, confidence: 'high' },
+      validation: { ...result.validation, checks },
+    } }),
+  });
+  const { container } = render(card('first'));
+  fireEvent.click(screen.getByText('Analyze Build'));
+  await screen.findByText('Critical Compatibility Issues');
+  expect(Array.from(container.querySelectorAll('h4'), h => h.textContent)).toEqual([
+    'Critical Compatibility Issues', 'Incomplete Build', 'Recommendations',
+    'Estimated Performance Potential', 'Strengths', 'Missing Components', 'Missing Information',
+  ]);
+  screen.getByText(checks[2].message);
+  screen.getByText(checks[3].message);
+  expect(screen.queryByText(checks[0].message)).toBeNull();
+  expect(screen.queryByText(checks[1].message)).toBeNull();
+  screen.getByText('Potential performance after resolving compatibility issues.');
+  screen.getByText('95/100');
 });
 
 it('hides the action when disabled on the server', () => {

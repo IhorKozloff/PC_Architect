@@ -1,6 +1,6 @@
 ﻿import { useId, useState } from 'react';
 import {
-  Briefcase, Check, ChevronDown, CircleCheck, Gamepad2, Lightbulb,
+  Briefcase, Check, ChevronDown, CircleCheck, Gamepad2, Info, Lightbulb,
   Puzzle, Sparkles, TrendingUp, TriangleAlert,
 } from 'lucide-react';
 import type { BuildAnalysis, BuildPerformance, BuildRecommendation } from '@/app/api/schemas/build-analysis';
@@ -11,7 +11,7 @@ import { iconMap } from '../components/category-icons';
 
 export type ReportData = {
   analysis: BuildAnalysis;
-  validation: Pick<BuildValidationResult, 'missingCategories'>;
+  validation: Pick<BuildValidationResult, 'missingCategories' | 'checks'>;
   model?: string;
   durationMs?: number;
   usage?: { totalTokens?: number };
@@ -27,6 +27,28 @@ const colors = {
 const badge = 'rounded-full px-2.5 py-1 text-xs font-medium';
 const heading = 'flex items-center gap-2 font-semibold';
 
+const confidenceColors = {
+  high: 'bg-emerald-400/15 text-emerald-300',
+  medium: 'bg-amber-400/15 text-amber-300',
+  low: 'bg-red-400/15 text-red-300',
+};
+
+function ConfidenceBadge({ level }: { level: BuildAnalysis['confidence'] }) {
+  const hint = useId();
+  return (
+    <span className="group relative w-fit max-w-full sm:mr-7">
+      <span tabIndex={0} role="group" aria-label={levels[level] + ' confidence'} aria-describedby={hint}
+        className={cn('flex cursor-help items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-ring', confidenceColors[level])}>
+        <Info aria-hidden className="size-4 shrink-0" />{levels[level]} confidence
+      </span>
+      <span role="tooltip" id={hint}
+        className="absolute top-full left-0 z-10 hidden w-48 rounded-lg border border-border bg-popover p-3 text-xs text-popover-foreground shadow-lg group-focus-within:block group-hover:block sm:right-0 sm:left-auto sm:w-60">
+        AI-reported confidence in the assessment, not verified compatibility.
+      </span>
+    </span>
+  );
+}
+
 function Score({ score }: { score: number }) {
   const color = score < 50 ? 'text-red-400' : score < 75 ? 'text-amber-400' : 'text-emerald-400';
   return (
@@ -39,7 +61,7 @@ function Score({ score }: { score: number }) {
           className={cn(color, 'motion-safe:transition-[stroke-dashoffset] motion-safe:duration-700 motion-safe:starting:[stroke-dashoffset:100]')} />
       </svg>
       <span className="sr-only">Overall score</span>
-      <strong className="text-3xl">{score}</strong>
+      <strong className="text-[34px] leading-tight">{score}</strong>
       <span className="text-xs text-muted-foreground">/ 100</span>
     </div>
   );
@@ -51,10 +73,15 @@ const metrics = [
   ['upgradePotential', 'Upgrade Potential', TrendingUp],
 ] as const;
 
-function Performance({ scores }: { scores: BuildPerformance }) {
+function Performance({ scores, note }: { scores: BuildPerformance; note?: string }) {
   return (
     <section>
       <h4 className="font-semibold">Estimated Performance Potential</h4>
+      {note && (
+        <p className="mt-2 flex items-start gap-2 font-medium text-accent">
+          <Info aria-hidden className="mt-0.5 size-4 shrink-0" />{note}
+        </p>
+      )}
       <p className="mt-1 text-xs text-muted-foreground">Qualitative estimates, not benchmark results.</p>
       {metrics.map(([key, label, Icon]) => (
         <div key={key} className="mt-4">
@@ -141,12 +168,21 @@ function Missing({ analysis, validation }: ReportData) {
 function Metadata({ model, durationMs, usage }: ReportData) {
   const tokens = usage?.totalTokens;
   const fields = [
-    typeof model === 'string' && model.trim(),
-    typeof durationMs === 'number' && Number.isFinite(durationMs) && durationMs >= 0 && (durationMs / 1000).toFixed(2) + ' s',
-    typeof tokens === 'number' && Number.isSafeInteger(tokens) && tokens >= 0 && tokens.toLocaleString('en-US') + ' tokens',
-  ].filter(Boolean);
+    { label: 'AI Model', value: typeof model === 'string' && model.trim() },
+    { label: 'Analysis Time', value: typeof durationMs === 'number' && Number.isFinite(durationMs) && durationMs >= 0 && (durationMs / 1000).toFixed(2) + ' s' },
+    { label: 'Tokens Used', value: typeof tokens === 'number' && Number.isSafeInteger(tokens) && tokens >= 0 && tokens.toLocaleString('en-US') },
+  ].filter(field => field.value);
   return fields.length ? (
-    <footer className="border-t border-border pt-3 text-xs text-muted-foreground">{fields.join(' · ')}</footer>
+    <footer className="border-t border-border pt-4">
+      <dl aria-label="Technical Information" className="grid grid-cols-2 gap-3 sm:grid-cols-none sm:auto-cols-fr sm:grid-flow-col">
+        {fields.map(({ label, value }) => (
+          <div key={label} className="min-w-0 first:col-span-full sm:first:col-span-1">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="mt-1 font-medium tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </footer>
   ) : null;
 }
 
@@ -156,22 +192,37 @@ export function BuildAnalysisReport({ result }: { result: ReportData }) {
   const { analysis, validation } = result;
   const total = componentCategories.length;
   const count = total - validation.missingCategories.length;
+  const failures = validation.checks?.filter(check => check.status === 'failed') ?? [];
+  const critical = failures.length > 0;
+  const note = critical ? 'Potential performance after resolving compatibility issues.'
+    : count < total ? 'Potential performance after completing the build.' : undefined;
+  const recommendations = analysis.recommendations.length > 0 && <Recommendations items={analysis.recommendations} />;
   return (
-    <section className="mx-3 mb-4 rounded-xl border border-border bg-card text-sm wrap-anywhere sm:mx-6">
-      <h3>
-        <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}
-          className="grid w-full cursor-pointer grid-cols-[1fr_auto] items-center gap-2 rounded-xl p-3 text-left focus-visible:outline-2 focus-visible:outline-ring sm:grid-cols-[1fr_auto_auto] sm:p-5">
-          <span className="flex items-center gap-2 text-base font-semibold">
+    <section className="mx-3 mb-4 rounded-xl border border-border bg-card text-sm leading-[1.55] wrap-anywhere sm:mx-6 [&_h4]:text-base [&_h4]:text-slate-50">
+      <header className="relative flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <h3>
+          <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-lg pr-6 text-left text-lg leading-tight font-semibold after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-ring sm:pr-0">
             <Sparkles aria-hidden className="size-5 shrink-0 text-accent" />AI Build Analysis
-          </span>
-          <span className={cn(badge, 'w-fit bg-accent/10 text-accent')}>{levels[analysis.confidence]} confidence</span>
-          <ChevronDown aria-hidden className={cn('col-start-2 row-start-1 size-5 motion-safe:transition-transform sm:col-start-3', open && 'rotate-180')} />
-        </button>
-      </h3>
+            <ChevronDown aria-hidden className={cn('absolute right-3 size-5 motion-safe:transition-transform sm:right-5', open && 'rotate-180')} />
+          </button>
+        </h3>
+        <ConfidenceBadge level={analysis.confidence} />
+      </header>
       <div id={panel} inert={!open} className={cn('grid motion-safe:transition-[grid-template-rows] motion-safe:duration-300',
         open ? 'grid-rows-[1fr] motion-safe:starting:grid-rows-[0fr]' : 'grid-rows-[0fr]')}>
         <div className="min-h-0 overflow-hidden">
           <div className="space-y-5 px-3 pb-4 sm:px-5">
+            {critical && (
+              <section className="rounded-lg border border-red-400/40 bg-red-950/45 p-3 text-red-200">
+                <h4 className={heading}>
+                  <TriangleAlert aria-hidden className="size-5 shrink-0 text-red-300" />Critical Compatibility Issues
+                </h4>
+                <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-red-300">
+                  {failures.map(({ message }, index) => <li key={index}>{message}</li>)}
+                </ul>
+              </section>
+            )}
             <section className="flex flex-col items-center gap-4 border-y border-border py-5 sm:flex-row sm:gap-6">
               <Score score={analysis.overallScore} />
               <div className="w-full min-w-0">
@@ -180,7 +231,8 @@ export function BuildAnalysisReport({ result }: { result: ReportData }) {
                 <span className="text-xs font-medium text-accent">{count} of {total} components</span>
               </div>
             </section>
-            <Performance scores={analysis.performance} />
+            {critical && recommendations}
+            <Performance scores={analysis.performance} note={note} />
             {analysis.strengths.length > 0 && (
               <section>
                 <h4 className={heading}><CircleCheck aria-hidden className="size-4 text-emerald-400" />Strengths</h4>
@@ -191,7 +243,7 @@ export function BuildAnalysisReport({ result }: { result: ReportData }) {
                 </ul>
               </section>
             )}
-            {analysis.recommendations.length > 0 && <Recommendations items={analysis.recommendations} />}
+            {!critical && recommendations}
             <Missing {...result} />
             <Metadata {...result} />
           </div>

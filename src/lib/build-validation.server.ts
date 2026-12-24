@@ -1,16 +1,20 @@
-import { prisma } from '../../prisma/prisma';
-import { usdPriceFilter } from './catalog';
-import { validateBuild, type BuildValidationRequest, type BuildValidationResult } from './build-validation';
+import { getBuildCatalogComponents } from './catalog.server';
 
-export async function validateBuildFromCatalog(request: BuildValidationRequest): Promise<BuildValidationResult> {
-  const ids = [...new Set(request.componentIds)];
-  const components = ids.length === 0 ? [] : await prisma.component.findMany({
-    where: { id: { in: ids }, ...usdPriceFilter },
-    select: {
-      id: true, type: true, socket: true, price: true,
-      currency: true, brand: true, specifications: true
-    }
+import {
+  validateBuild,
+  type BuildValidationRequest,
+  type BuildValidationResult,
+} from './build-validation';
+
+export async function validateBuildFromCatalog(
+  request: BuildValidationRequest,
+): Promise<BuildValidationResult> {
+  const components = await getBuildCatalogComponents(
+    request.componentIds,
+  );
+
+  return validateBuild({
+    ...request,
+    components,
   });
-
-  return validateBuild({ ...request, components });
 }

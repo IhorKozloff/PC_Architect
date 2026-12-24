@@ -1,4 +1,5 @@
 import { CompatibilityReport } from './CompatibilityReport';
+import { AnalysisResult, AnalyzeButton, useBuildAnalysis } from './BuildAnalysis';
 import Link from 'next/link';
 import { ChevronDown, Copy, Globe, Lock, PcCase, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -54,8 +55,16 @@ type Props = {
   act: (operation: Operation) => void;
 };
 
-export function BuildCard({ build, explore, expanded, pending, toggle, act }: Props) {
+export function BuildCard(props: Props) {
+  const { id, parts, analysisAccess } = props.build;
+  // Remount on selection changes so late responses stay with the previous build.
+  const key = JSON.stringify([id, analysisAccess, parts.map(part => part.id).sort()]);
+  return <BuildCardContent key={key} {...props} />;
+}
+
+function BuildCardContent({ build, explore, expanded, pending, toggle, act }: Props) {
   const panel = 'parts-' + build.id;
+  const analysis = useBuildAnalysis(build.id);
   return (
     <article className={cn('rounded-2xl border border-border bg-card motion-safe:transition-colors',
       !expanded && 'hover:border-accent/40')}>
@@ -108,10 +117,14 @@ export function BuildCard({ build, explore, expanded, pending, toggle, act }: Pr
                   {build.isPublic ? <><Lock />Make private</> : <><Globe />Make public</>}
                 </Button>
                 <Button disabled={pending} variant="outline" className="text-red-300" onClick={() => act('delete')}><Trash2 />Delete</Button>
-                <Button className="sm:ml-auto" nativeButton={false} render={<Link href={'/dashboard?edit=' + encodeURIComponent(build.id)} />}>Edit build</Button>
               </>
             )}
+            {build.analysisAccess && <AnalyzeButton analysis={analysis} guest={build.analysisAccess === 'guest'} />}
+            {build.owned && (
+              <Button className="sm:ml-auto" nativeButton={false} render={<Link href={'/dashboard?edit=' + encodeURIComponent(build.id)} />}>Edit build</Button>
+            )}
           </div>
+          {build.analysisAccess === 'allowed' && <AnalysisResult analysis={analysis} />}
         </div>
       </div>
     </article>
